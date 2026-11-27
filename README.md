@@ -60,9 +60,28 @@ This is the actual misconfiguration.The public-read ACL grants the AllUsers grou
 aws s3api put-object-acl --bucket kennethkok-cloudsec-lab-2026 --key secret-data-txt.txt --acl public-read
 ```
 
-
 **Evidence of exposure:** The object URL was accessed in a browser, confirming the file was publicly readable. 
 ```
 aws s3 presign s3://kennethkok-cloudsec-lab-2026/secret-data-txt.txt
 ```
-![Image of bucket exposure](img/image-01)
+![Image of bucket exposure](img/image-02.png) ![Image of bucket exposure](img/image-01.png)
+
+---
+
+## Step 2: Detection  
+**Objective:** <br>
+The goal of this step is to use an industry-standard, open-source cloud security posture management (CSPM) tool to detect the misconfiguration created in Step 1. This demonstrates the principle of independent verification rather than relying on manual inspection. 
+
+Prowler is chosen because it is widely used in real security assessment and maps its checks to compliance frameworks such as CPI-DSS, MITRE ATT&CK, AWS FTR and more. 
+
+**2.1 Command and execution:**
+The scan was scoped to only the relevant S3 check to keep the output focused and fast
+```
+uv run --python 3.12 --with prowler prowler aws --checks s3_bucket_public_access
+```
+- `--checks s3_bucket_public_access`: Runs only the specific check for public S3 access, rather than the full suite of hundreds of checks
+
+**2.2 Evidence of detection:**
+The report shows the bucket with a `FAIL` status under the `s3_bucket_public_access` check. The `STATUS_EXTENDED` column contains the specific reason
+
+![Image of bucket exposure](img/image-03.png) ![Image of bucket exposure](img/image-04.png)
