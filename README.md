@@ -24,3 +24,45 @@ The goal is not just to click buttons in a console, but to demonstrate a profess
 - **Test Object:** `secret-data-txt.txt` (containing simulated sensitive text)
 
 ---
+
+## Step 1: Creating the Vulnerability
+
+A new S3 bucket was created with the default security settings, which block all public access. To simulate a realistic misconfiguration, the bucket-level Block Public Access settings were disabled, and the test object was made publicly readable.
+
+**1.1 Creating a bucket:**
+Bucket is private by default and AWS automatically enables all four public access settings on new buckets
+```
+aws s3api create-bucket --bucket kennethkok-cloudsec-lab-2026 --region us-east-1
+```
+
+**1.2 Uploading a simulated sensitive file:**
+The file contains simulated sensitive text. It represents any file that should never be exposed - Customer data, configuration backups or internal documents. Uploading it while the bucket is still private confirms that the default state is secure
+```
+aws s3 cp secret-data-txt.txt s3://kennethkok-cloudsec-lab-2026/
+```
+
+**1.3 Disabling bucket level block public access settings:**
+This step lowers the security. Each of the four settings control a different aspect of public access:
+- `BlockPublicAcls`: Prevents new public ACLs from being applied
+- `IgnorePublicAcls`:  Causes S3 to ignore any existing public ACLs
+- `BlockPublicPolicy`: Prevents bucket policies that grant public access
+- `RestrictPublicBuckets`: Restricts access to buckets with public policies to only AWS services and authorized users.
+```
+aws s3api put-public-access-block \
+  --bucket kennethkok-cloudsec-lab-2026 \
+  --public-access-block-configuration \
+  "BlockPublicAcls=false,IgnorePublicAcls=false,BlockPublicPolicy=false,RestrictPublicBuckets=false"
+```
+
+**1.4 Applying a public read ACL to the object:**
+This is the actual misconfiguration.The public-read ACL grants the AllUsers group permission to read the object. Because the bucket-level block was disabled in step 1.3, S3 accepts this ACL
+```
+aws s3api put-object-acl --bucket kennethkok-cloudsec-lab-2026 --key secret-data-txt.txt --acl public-read
+```
+
+
+**Evidence of exposure:** The object URL was accessed in a browser, confirming the file was publicly readable. 
+```
+aws s3 presign s3://kennethkok-cloudsec-lab-2026/secret-data-txt.txt
+```
+![Image of bucket exposure](img/image-01)
