@@ -85,3 +85,43 @@ uv run --python 3.12 --with prowler prowler aws --checks s3_bucket_public_access
 The report shows the bucket with a `FAIL` status under the `s3_bucket_public_access` check. The `STATUS_EXTENDED` column contains the specific reason
 
 ![Image of bucket exposure](img/image-03.png) ![Image of bucket exposure](img/image-04.png)
+
+--- 
+
+## Step 3: Investigation and limitations  
+The vulnerability was live from the moment the object ACL was set to `public-read` until the bucket-level Block Public Access settings were re-enabled. But did anyone outside the environment download the object during that window?
+
+The only authoritative soruce for this is CloudTrail data events, however management events record configuration changes and not object-level reads. 
+
+**What can CloudTrail show and not show**
+| Event type | What it records | 
+| :--- | :--- |
+| Management events | Resource changes: `CreateBucket`,`PutBucketAcl`,`PutPublicAccessBlock`,`PutObjectAcl` |
+| Data events | Object-level operations: `GetObject`, `PutObject`, `DeleteObject` |
+
+By default, AWS CloudTrail captures management events. This does not include read or write operations on individual objects in S3 buckets. Enabling data events incurs additional chages and must be configured before the events occur.
+
+**How would this be handled in a professional setting?**
+
+- Determine the exposure window
+
+  Using the management events timeline, establish the exact start and end times of the misconfiguration. This defines the window for which access logs would need to be reviewed
+
+- Enable data events (if not already enabled)
+  
+  For future protection, enable S3 data events on CloudTrail for the affected bucket. From that point forward, every `GetObject` call is logged with the caller's identity, source IP and timestamp
+
+- Query existing logs
+
+  If data events had been enabled, the investigation would query the trail's destination for `GetObject` events on the specific object during the exposure window.
+
+- Assess the impact
+
+  If access is confirmed, determine:
+  - How many times the object was accessed?
+  - From which IP address or geographic locations?
+  - Was the access pattern consistent with automated scanning or targeted retrieval?
+
+- Document the gap
+
+  The absence of data event is a finding. The investigation report would state 'Object-level access could not be determined due to the absence of Cloudtrail data event logging. This control gap should be remediated to enable future investigations.'
